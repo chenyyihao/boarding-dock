@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>机场航班桌面小组件</title>
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+  <link rel="stylesheet" href="./css/fids.css" />
+</head>
+<body>
+  <main id="fids-screen" class="fids-screen theme-hkg mode-dep">
+    <!-- 8 方向无边框小组件缩放热区（锁定或全屏时自动隐藏） -->
+    <div class="resize-handle rh-n" data-edge="n" aria-hidden="true"></div>
+    <div class="resize-handle rh-s" data-edge="s" aria-hidden="true"></div>
+    <div class="resize-handle rh-w" data-edge="w" aria-hidden="true"></div>
+    <div class="resize-handle rh-e" data-edge="e" aria-hidden="true"></div>
+    <div class="resize-handle rh-nw" data-edge="nw" aria-hidden="true"></div>
+    <div class="resize-handle rh-ne" data-edge="ne" aria-hidden="true"></div>
+    <div class="resize-handle rh-sw" data-edge="sw" aria-hidden="true"></div>
+    <div class="resize-handle rh-se" data-edge="se" aria-hidden="true"></div>
+
+    <!-- 断网离线警示条（仅离线或接口持续失败时显示） -->
+    <div id="offline-banner" class="offline-banner is-hidden" role="alert">
+      <span id="offline-detail">网络已断开，正在展示上次缓存航班数据</span>
+      <span id="offline-retry" class="fids-num">正在自动重连...</span>
+    </div>
+
+    <!-- 8 列香港机场风格黑底明黄单行简体中文表头（直接置顶，按住可拖拽移动） -->
+    <div id="fids-colhead" class="fids-row fids-colhead">
+      <div class="fids-cell fids-cell-center col-std">计划</div>
+      <div class="fids-cell fids-cell-center col-etd">预计</div>
+      <div class="fids-cell col-no">航班</div>
+      <div class="fids-cell col-air">航空公司</div>
+      <div class="fids-cell col-route" id="col-route">目的地</div>
+      <div class="fids-cell fids-cell-center col-gate" id="col-gate">登机口</div>
+      <div class="fids-cell fids-cell-center col-acft">机型</div>
+      <div class="fids-cell fids-cell-center col-status">现况</div>
+    </div>
+
+    <!-- 航班列表固定 DOM 行池（直抵屏底，无底栏） -->
+    <section id="flight-rows" class="flight-rows" aria-label="航班列表"></section>
+
+    <!-- 空数据 / 首次加载提示 -->
+    <div id="empty-overlay" class="empty-overlay is-hidden">
+      <div id="empty-title" class="empty-title">正在加载航班数据...</div>
+      <div id="empty-sub" class="empty-sub"></div>
+    </div>
+
+    <!-- 可开关性能调试面板（按 P 键开关；关闭时零额外开销） -->
+    <aside id="perf-hud" class="perf-hud fids-num" aria-label="性能监测面板" aria-hidden="true">
+      <div class="hud-head">
+        <span class="hud-title">性能监测</span>
+        <span id="hud-theme" class="hud-tag">香港航蓝</span>
+      </div>
+      <div class="hud-grid">
+        <div class="hud-row"><span>实时帧率</span><span id="hud-fps" class="hud-val">-- 帧/秒</span></div>
+        <div class="hud-row"><span>堆内存占用</span><span id="hud-heap" class="hud-val">--</span></div>
+        <div class="hud-row"><span>最近请求耗时</span><span id="hud-latency" class="hud-val">-- 毫秒</span></div>
+        <div class="hud-row"><span>增量更新单元</span><span id="hud-diff" class="hud-val">0 / 72</span></div>
+        <div class="hud-row"><span>窗口航班数</span><span id="hud-count" class="hud-val">0 / 0</span></div>
+        <div class="hud-row"><span>最后更新时间</span><span id="hud-updated" class="hud-val">--:--:--</span></div>
+        <div class="hud-row"><span>数据源状态</span><span id="hud-source" class="hud-val">模拟演示</span></div>
+      </div>
+      <div class="hud-foot">
+        操作：右键菜单 · S 设置 · F11 全屏 · ←/→ 出进港 · T 换肤 · R 刷新 · P 性能面板
+      </div>
+    </aside>
+
+    <!-- 右键快捷菜单（无顶栏状态下随时切换视图、切换小组件/侧边栏模式、打开设置、锁定、置顶或退出） -->
+    <menu id="widget-context-menu" class="ctx-menu is-hidden" role="menu" aria-label="小组件快捷菜单">
+      <button type="button" class="ctx-item" data-act="toggleView">
+        <span id="ctx-view-label">切换为进港航班</span><kbd>← / →</kbd>
+      </button>
+      <button type="button" class="ctx-item w-desktop-only" data-act="toggleDisplayMode">
+        <span id="ctx-mode-label">切换为弹出侧边栏</span><kbd>Alt+W</kbd>
+      </button>
+      <button type="button" class="ctx-item w-desktop-only w-sidebar-only" data-act="flipSidebarEdge">
+        <span id="ctx-edge-label">切换为从右侧弹出</span>
+      </button>
+      <button type="button" class="ctx-item w-desktop-only w-sidebar-only" data-act="closeSidebar">
+        <span>收起侧边栏</span><kbd>Esc</kbd>
+      </button>
+      <button type="button" class="ctx-item" data-act="openSettings">
+        <span>打开设置面板</span><kbd>S</kbd>
+      </button>
+      <button type="button" class="ctx-item" data-act="refresh">
+        <span>立即刷新航班</span><kbd>R</kbd>
+      </button>
+      <div class="ctx-sep"></div>
+      <button type="button" class="ctx-item w-desktop-only w-widget-only" data-act="toggleLock">
+        <span id="ctx-lock-label">锁定位置与大小</span><span id="ctx-lock-mark" class="ctx-mark"></span>
+      </button>
+      <button type="button" class="ctx-item w-desktop-only w-widget-only" data-act="togglePin">
+        <span id="ctx-pin-label">始终置顶显示</span><span id="ctx-pin-mark" class="ctx-mark"></span>
+      </button>
+      <button type="button" class="ctx-item" data-act="toggleFullscreen">
+        <span id="ctx-fs-label">全屏大屏模式</span><kbd>F11</kbd>
+      </button>
+      <button type="button" class="ctx-item" data-act="togglePerf">
+        <span>性能监测面板</span><kbd>P</kbd>
+      </button>
+      <div class="ctx-sep w-desktop-only"></div>
+      <button type="button" class="ctx-item w-desktop-only w-widget-only" data-act="hideTray">
+        <span>最小化到系统托盘</span>
+      </button>
+      <button type="button" class="ctx-item w-desktop-only" data-act="checkUpdates">
+        <span id="ctx-update-label">检查软件更新</span><span id="ctx-update-badge" class="ctx-update-dot is-hidden">新版本</span>
+      </button>
+      <button type="button" class="ctx-item ctx-danger w-desktop-only" data-act="closeApp">
+        <span>退出程序</span>
+      </button>
+    </menu>
+
+    <!-- 桌面小组件设置面板（按 S 键或点击右上角齿轮打开，实时保存至 data\settings.json） -->
+    <div id="settings-backdrop" class="settings-backdrop" aria-hidden="true">
+      <section id="settings-panel" class="settings-panel" role="dialog" aria-modal="true" aria-label="桌面小组件设置">
+        <header class="sp-header">
+          <div class="sp-title-group">
+            <h2 class="sp-title">桌面小组件设置</h2>
+            <span class="sp-sub">更改后点击「保存并应用」即刻生效</span>
+          </div>
+          <button id="sp-close" class="sp-icon-btn" type="button" aria-label="关闭设置面板">✕</button>
+        </header>
+
+        <nav class="sp-tabs" role="tablist" aria-label="设置分类">
+          <button class="sp-tab is-active" type="button" data-tab="widget" role="tab" aria-selected="true">模式与窗口</button>
+          <button class="sp-tab" type="button" data-tab="source" role="tab" aria-selected="false">机场与数据</button>
+          <button class="sp-tab" type="button" data-tab="display" role="tab" aria-selected="false">大屏显示</button>
+        </nav>
+
+        <div class="sp-body">
+          <!-- Tab 1: 显示模式（桌面小组件 / 弹出侧边栏）与窗口尺寸 -->
+          <div class="sp-pane is-active" data-pane="widget">
+            <div class="sp-field">
+              <label class="sp-label">显示形态模式</label>
+              <div class="sp-seg-2" id="set-mode-group">
+                <button type="button" class="sp-seg-opt is-active" data-mode="widget">桌面小组件</button>
+                <button type="button" class="sp-seg-opt" data-mode="sidebar">弹出侧边栏</button>
+              </div>
+              <div class="sp-hint">桌面小组件常驻桌面自由摆放；弹出侧边栏类似 Windows 11 小组件面板，按一下即可从屏幕边缘丝滑弹出。</div>
+            </div>
+
+            <!-- 桌面小组件专属配置 -->
+            <div id="sp-widget-section" class="sp-mode-section">
+              <div class="sp-field">
+                <label class="sp-label">快捷尺寸预设</label>
+                <div class="sp-chip-row">
+                  <button type="button" class="sp-chip" data-size="640x360">小巧 640×360</button>
+                  <button type="button" class="sp-chip" data-size="960x520">标准 960×520</button>
+                  <button type="button" class="sp-chip" data-size="1280x680">宽幅 1280×680</button>
+                  <button type="button" class="sp-chip" data-size="fullscreen">全屏大屏</button>
+                </div>
+              </div>
+
+              <div class="sp-field">
+                <div class="sp-label-row">
+                  <label class="sp-label">自定义位置与大小（像素）</label>
+                  <button type="button" id="sp-reset-bounds" class="sp-link-btn">重置到右上角</button>
+                </div>
+                <div class="sp-grid-4">
+                  <div class="sp-num-box">
+                    <span>横坐标 X</span>
+                    <input id="set-win-x" type="number" class="sp-input fids-num" step="10" />
+                  </div>
+                  <div class="sp-num-box">
+                    <span>纵坐标 Y</span>
+                    <input id="set-win-y" type="number" class="sp-input fids-num" step="10" />
+                  </div>
+                  <div class="sp-num-box">
+                    <span>宽度 W</span>
+                    <input id="set-win-w" type="number" class="sp-input fids-num" min="520" max="3840" step="20" />
+                  </div>
+                  <div class="sp-num-box">
+                    <span>高度 H</span>
+                    <input id="set-win-h" type="number" class="sp-input fids-num" min="280" max="2160" step="20" />
+                  </div>
+                </div>
+                <div class="sp-hint">提示：未锁定时，按住表格拖动可自由移动，拖动四边或四角可无级缩放。</div>
+              </div>
+
+              <div class="sp-field">
+                <label class="sp-label">桌面显示层级</label>
+                <div class="sp-seg-3" id="set-layer-group">
+                  <button type="button" class="sp-seg-opt" data-layer="bottom">贴附桌面底层</button>
+                  <button type="button" class="sp-seg-opt is-active" data-layer="normal">普通浮动</button>
+                  <button type="button" class="sp-seg-opt" data-layer="topmost">始终置顶</button>
+                </div>
+              </div>
+
+              <div class="sp-switches">
+                <label class="sp-switch-row">
+                  <div>
+                    <div class="sp-sw-title">锁定位置与大小</div>
+                    <div class="sp-sw-desc">防止日常操作误拖动或误缩放小组件</div>
+                  </div>
+                  <input id="set-lock" type="checkbox" class="sp-toggle" />
+                </label>
+
+                <label class="sp-switch-row">
+                  <div>
+                    <div class="sp-sw-title">在任务栏显示窗口图标</div>
+                    <div class="sp-sw-desc">关闭后仅常驻右下角系统托盘，桌面更整洁</div>
+                  </div>
+                  <input id="set-taskbar" type="checkbox" class="sp-toggle" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Windows 弹出侧边栏专属配置 -->
+            <div id="sp-sidebar-section" class="sp-mode-section is-hidden">
+              <div class="sp-field">
+                <label class="sp-label">侧边栏弹出方向</label>
+                <div class="sp-seg-2" id="set-sb-edge-group">
+                  <button type="button" class="sp-seg-opt is-active" data-sb-edge="left">屏幕左侧弹出</button>
+                  <button type="button" class="sp-seg-opt" data-sb-edge="right">屏幕右侧弹出</button>
+                </div>
+              </div>
+
+              <div class="sp-field">
+                <label class="sp-label">侧边栏快捷尺寸</label>
+                <div class="sp-chip-row">
+                  <button type="button" class="sp-chip" data-sb-size="600x0">紧凑 600</button>
+                  <button type="button" class="sp-chip" data-sb-size="760x0">标准 760</button>
+                  <button type="button" class="sp-chip" data-sb-size="960x0">宽栏 960</button>
+                  <button type="button" class="sp-chip" data-sb-size="760x540">半高 760×540</button>
+                </div>
+              </div>
+
+              <div class="sp-field">
+                <div class="sp-label-row">
+                  <label class="sp-label">自定义侧边栏尺寸（像素）</label>
+                  <button type="button" id="sp-reset-sidebar" class="sp-link-btn">恢复默认全高</button>
+                </div>
+                <div class="sp-grid-2">
+                  <div class="sp-num-box">
+                    <span>侧边栏宽度 W</span>
+                    <input id="set-sb-w" type="number" class="sp-input fids-num" min="520" max="1800" step="20" />
+                  </div>
+                  <div class="sp-num-box">
+                    <span>侧边栏高度 H（0 = 自动满高）</span>
+                    <input id="set-sb-h" type="number" class="sp-input fids-num" min="0" max="2160" step="20" />
+                  </div>
+                </div>
+                <div class="sp-hint">呼出方式：单击系统任务栏上的航班按钮、按 <b>Alt + W</b> 全局快捷键或单击托盘图标；展开后拖动内侧与上下边框可直接拖拽调整尺寸。</div>
+              </div>
+
+              <div class="sp-switches">
+                <label class="sp-switch-row">
+                  <div>
+                    <div class="sp-sw-title">在系统任务栏上显示航班按钮</div>
+                    <div class="sp-sw-desc">直接融入 Windows 任务栏，自动适配深浅色与高度，单击丝滑弹出/收起侧边栏</div>
+                  </div>
+                  <input id="set-sb-handle" type="checkbox" class="sp-toggle" />
+                </label>
+
+                <label class="sp-switch-row" id="sp-tb-lock-row">
+                  <div>
+                    <div class="sp-sw-title">锁定任务栏按钮位置</div>
+                    <div class="sp-sw-desc">关闭后可直接在任务栏上按住按钮左右拖动自定义位置</div>
+                  </div>
+                  <input id="set-sb-btn-lock" type="checkbox" class="sp-toggle" />
+                </label>
+
+                <label class="sp-switch-row">
+                  <div>
+                    <div class="sp-sw-title">点击外部自动收起侧边栏</div>
+                    <div class="sp-sw-desc">类似 Windows 11 小组件面板，点击桌面其他区域自动滑回隐藏</div>
+                  </div>
+                  <input id="set-sb-autohide" type="checkbox" class="sp-toggle" />
+                </label>
+              </div>
+
+              <div class="sp-field" id="sp-tb-pos-field">
+                <div class="sp-label-row">
+                  <label class="sp-label" for="set-sb-btn-x">任务栏按钮横向位置</label>
+                  <span id="set-sb-btn-x-val" class="sp-val-badge fids-num">自动适配</span>
+                </div>
+                <div class="sp-chip-row">
+                  <button type="button" class="sp-chip" data-tb-preset="left">任务栏最左</button>
+                  <button type="button" class="sp-chip" data-tb-preset="center-left">偏左空位</button>
+                  <button type="button" class="sp-chip" data-tb-preset="tray-left">托盘左侧</button>
+                  <button type="button" class="sp-chip" data-tb-preset="auto">自动跟随</button>
+                </div>
+                <input id="set-sb-btn-x" type="range" class="sp-range" min="0" max="1400" step="2" value="12" />
+                <div class="sp-hint">拖动滑块可实时在任务栏上移动预览；也可以直接在系统任务栏上按住按钮左右拖动，右键按钮同样可快捷定位与锁定。</div>
+              </div>
+            </div>
+
+            <div class="sp-field">
+              <div class="sp-label-row">
+                <label class="sp-label" for="set-opacity">窗口不透明度</label>
+                <span id="set-opacity-val" class="sp-val-badge fids-num">96%</span>
+              </div>
+              <input id="set-opacity" type="range" class="sp-range" min="50" max="100" step="1" value="96" />
+            </div>
+
+            <div class="sp-switches">
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">开机自动启动</div>
+                  <div class="sp-sw-desc">登录 Windows 后自动拉起航班大屏</div>
+                </div>
+                <input id="set-autostart" type="checkbox" class="sp-toggle" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Tab 2: 机场与数据源 -->
+          <div class="sp-pane" data-pane="source">
+            <div class="sp-field">
+              <label class="sp-label" for="set-airport">目标机场 IATA 三字码</label>
+              <div class="sp-inline-2">
+                <input id="set-airport" type="text" maxlength="3" class="sp-input fids-num sp-upper" placeholder="如 PEK" />
+                <input id="set-airport-name" type="text" class="sp-input" placeholder="自定义名称（留空自动匹配）" />
+              </div>
+              <div class="sp-chip-row sp-mt-6">
+                <button type="button" class="sp-chip" data-airport="PEK">PEK 首都</button>
+                <button type="button" class="sp-chip" data-airport="PKX">PKX 大兴</button>
+                <button type="button" class="sp-chip" data-airport="PVG">PVG 浦东</button>
+                <button type="button" class="sp-chip" data-airport="SHA">SHA 虹桥</button>
+                <button type="button" class="sp-chip" data-airport="CAN">CAN 广州</button>
+                <button type="button" class="sp-chip" data-airport="SZX">SZX 深圳</button>
+                <button type="button" class="sp-chip" data-airport="TFU">TFU 天府</button>
+                <button type="button" class="sp-chip" data-airport="HKG">HKG 香港</button>
+              </div>
+            </div>
+
+            <div class="sp-field" id="sp-apikey-field">
+              <label class="sp-label" for="set-apikey">AirLabs API Key</label>
+              <div class="sp-pass-wrap">
+                <input id="set-apikey" type="password" class="sp-input fids-num" autocomplete="off" placeholder="填入个人 AirLabs Key（香港 HKG 免 Key）" />
+                <button id="sp-toggle-key" type="button" class="sp-pass-btn">显示</button>
+              </div>
+            </div>
+
+            <div class="sp-field">
+              <div class="sp-label-row">
+                <label class="sp-label" for="set-refresh">自动刷新间隔（秒）</label>
+                <button type="button" id="sp-refresh-now" class="sp-link-btn">立即刷新一次</button>
+              </div>
+              <input id="set-refresh" type="number" class="sp-input fids-num" min="30" max="3600" step="30" />
+              <div class="sp-hint">AirLabs 免费额度建议 300 秒；切换为香港机场（HKG）将自动直连香港机管局免费官方实时源（0 额度消耗 · 60 秒自动刷新 · 真实登机口与登机现况）。</div>
+            </div>
+
+            <div class="sp-switches w-desktop-only">
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">强制国内直连（绕过系统代理）</div>
+                  <div class="sp-sw-desc">直接走本机宽带并启用连接池与单次超时静默重试，不受代理软件开关影响</div>
+                </div>
+                <input id="set-direct-connect" type="checkbox" class="sp-toggle" />
+              </label>
+            </div>
+
+            <div class="sp-field w-desktop-only">
+              <div class="sp-label-row">
+                <label class="sp-label" for="set-cf-ips">Cloudflare 优选直连 IP（可选，不改系统 hosts）</label>
+                <button type="button" id="sp-probe-cf" class="sp-link-btn">一键测速优选</button>
+              </div>
+              <input id="set-cf-ips" type="text" class="sp-input fids-num" placeholder="留空走系统默认 DNS；支持填 1~3 个 IP，逗号分隔" />
+              <div id="sp-cf-status" class="sp-hint">仅对本软件内 AirLabs / 香港机场生效；优选 IP 若超时或失效会自动无缝回退系统 DNS。</div>
+            </div>
+          </div>
+
+          <!-- Tab 3: 大屏显示与目录 -->
+          <div class="sp-pane" data-pane="display">
+            <div class="sp-grid-2">
+              <div class="sp-field">
+                <label class="sp-label" for="set-theme">界面风格主题</label>
+                <select id="set-theme" class="sp-select">
+                  <option value="hkg">香港航蓝（经典蓝黑明黄）</option>
+                  <option value="splitflap">机械翻牌（Split-Flap）</option>
+                </select>
+              </div>
+
+              <div class="sp-field">
+                <label class="sp-label" for="set-view">默认启动视图</label>
+                <select id="set-view" class="sp-select">
+                  <option value="dep">出港航班</option>
+                  <option value="arr">进港航班</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sp-switches">
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">行高与行数随窗口高度自适应</div>
+                  <div class="sp-sw-desc">拉长小组件或侧边栏时保持舒适行高，自动增减显示的航班行数</div>
+                </div>
+                <input id="set-autofit-rows" type="checkbox" class="sp-toggle" />
+              </label>
+            </div>
+
+            <div class="sp-field" id="sp-pagesize-field">
+              <div class="sp-label-row">
+                <label class="sp-label" for="set-pagesize">固定显示航班行数</label>
+                <span id="set-pagesize-val" class="sp-val-badge fids-num">9 行</span>
+              </div>
+              <input id="set-pagesize" type="range" class="sp-range" min="5" max="28" step="1" value="9" />
+              <div class="sp-hint">关闭上方自适应开关后可手动锁定固定行数（5~28 行）。</div>
+            </div>
+
+            <div class="sp-grid-2">
+              <div class="sp-field">
+                <label class="sp-label" for="set-linger">已起飞 / 取消停留秒数（左滑消失）</label>
+                <input id="set-linger" type="number" class="sp-input fids-num" min="0" max="300" step="5" />
+              </div>
+
+              <div class="sp-field">
+                <label class="sp-label" for="set-autoswitch">出/进港自动轮换（秒，0=手动）</label>
+                <input id="set-autoswitch" type="number" class="sp-input fids-num" min="0" max="600" step="5" />
+              </div>
+            </div>
+
+            <div class="sp-switches">
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">滚动列表模式（上限 44 条）</div>
+                  <div class="sp-sw-desc">支持滚轮/滚动条向下浏览最多 44 班航班，起飞滑出后后续航班自动顺位补入</div>
+                </div>
+                <input id="set-singlepage" type="checkbox" class="sp-toggle" />
+              </label>
+
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">缺失航司图标自动下载缓存</div>
+                  <div class="sp-sw-desc">遇到 data\airlines 未收录的航司自动联网下载 48×48 白底图标并永久缓存</div>
+                </div>
+                <input id="set-online-logo" type="checkbox" class="sp-toggle" />
+              </label>
+            </div>
+
+            <div class="sp-field sp-mt-6">
+              <div class="sp-folder-bar">
+                <div>
+                  <div class="sp-sw-title">本地航司 Logo 与缓存目录</div>
+                  <div id="sp-data-path" class="sp-sw-desc fids-num">data\（airlines / cache / webview2）</div>
+                </div>
+                <button type="button" id="sp-open-folder" class="sp-btn-ghost">打开文件夹</button>
+              </div>
+            </div>
+
+            <div class="sp-field sp-mt-6 w-desktop-only">
+              <div class="sp-update-bar">
+                <div class="sp-update-info">
+                  <div class="sp-sw-title">软件版本与更新 <span id="sp-app-version" class="sp-ver-pill fids-num">v1.0.0</span></div>
+                  <div id="sp-update-status" class="sp-sw-desc">基于 GitHub Releases，升级自动保留个人配置与 API Key</div>
+                </div>
+                <button type="button" id="sp-check-update" class="sp-btn-ghost">检查更新</button>
+              </div>
+              <label class="sp-switch-row">
+                <div>
+                  <div class="sp-sw-title">启动时自动检查新版本</div>
+                  <div class="sp-sw-desc">发现新版本时在软件内弹窗展示版本号与更新内容，由你确认后再更新</div>
+                </div>
+                <input id="set-auto-update" type="checkbox" class="sp-toggle" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <footer class="sp-footer">
+          <button id="sp-reset-all" type="button" class="sp-btn-ghost">恢复默认</button>
+          <div class="sp-footer-right">
+            <button id="sp-cancel" type="button" class="sp-btn-ghost">取消</button>
+            <button id="sp-save" type="button" class="sp-btn-primary">保存并应用</button>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <!-- 软件更新弹窗（发现 GitHub Releases 新版本时弹出，展示版本号、更新说明与一键下载安装进度） -->
+    <div id="update-backdrop" class="update-backdrop" aria-hidden="true">
+      <section id="update-modal" class="update-modal" role="dialog" aria-modal="true" aria-labelledby="upd-title">
+        <header class="upd-header">
+          <div class="upd-hero">
+            <img class="upd-app-icon" src="./assets/app-icon.png" alt="" />
+            <div class="upd-title-wrap">
+              <h2 id="upd-title" class="upd-title">发现新版本</h2>
+              <div id="upd-meta" class="upd-meta fids-num">GitHub Releases 官方发布</div>
+            </div>
+          </div>
+          <button id="upd-close" class="sp-icon-btn upd-close-btn" type="button" aria-label="关闭更新弹窗">✕</button>
+        </header>
+
+        <div class="upd-ver-bar fids-num">
+          <span class="upd-ver-cur">当前 <strong id="upd-cur-ver">v1.0.0</strong></span>
+          <span class="upd-ver-arrow" aria-hidden="true">→</span>
+          <span class="upd-ver-new" id="upd-new-ver">v1.1.0</span>
+          <span class="upd-ver-size is-hidden" id="upd-size-badge"></span>
+        </div>
+
+        <div class="upd-notes-card">
+          <div class="upd-notes-label">更新内容</div>
+          <div id="upd-notes" class="upd-notes-body"></div>
+        </div>
+
+        <div id="upd-progress-wrap" class="upd-progress-wrap is-hidden">
+          <div class="upd-progress-head">
+            <span id="upd-progress-msg" class="upd-progress-msg">正在准备下载…</span>
+            <span id="upd-progress-pct" class="upd-progress-pct fids-num">0%</span>
+          </div>
+          <div class="upd-progress-track">
+            <div id="upd-progress-bar" class="upd-progress-fill"></div>
+          </div>
+          <div class="upd-progress-foot">
+            <span id="upd-progress-meta" class="upd-progress-meta fids-num"></span>
+            <button id="upd-cancel-dl" type="button" class="sp-link-btn upd-cancel-link">取消下载</button>
+          </div>
+        </div>
+
+        <div id="upd-error" class="upd-error is-hidden" role="alert"></div>
+
+        <footer class="upd-footer">
+          <div class="upd-footer-left">
+            <button id="upd-skip-btn" type="button" class="upd-text-btn">忽略此版本</button>
+            <button id="upd-release-link" type="button" class="upd-text-btn">查看发布页 ↗</button>
+          </div>
+          <div class="upd-footer-right">
+            <button id="upd-later-btn" type="button" class="upd-btn-secondary">稍后提醒</button>
+            <button id="upd-now-btn" type="button" class="upd-btn-primary">立即更新</button>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <!-- 轻提示浮层（用于手动检查更新已是最新版等非打断式反馈） -->
+    <div id="fids-toast" class="fids-toast" role="status" aria-live="polite" aria-hidden="true"></div>
+  </main>
+
+  <!-- 外部配置文件（默认基础配置，设置面板修改自动持久化到 data\settings.json） -->
+  <script src="../config.js"></script>
+  <!-- 独立模块化核心脚本 -->
+  <script src="./js/airports.js"></script>
+  <script src="./js/providers.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/renderer.js"></script>
+  <script src="./js/settings.js"></script>
+  <script src="./js/updater.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
