@@ -770,8 +770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     private func toggleAutoStart() {
         setAutoStart(!isAutoStartEnabled())
-        settings.rawDict["autoStart"] = isAutoStartEnabled()
-        settings.saveToDisk()
+        settings.mergeAndSave(["autoStart": isAutoStartEnabled()])
         syncAllChromeAndNotifyWeb()
     }
 }

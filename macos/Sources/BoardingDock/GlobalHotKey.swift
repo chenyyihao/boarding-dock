@@ -45,7 +45,7 @@ final class GlobalHotKey {
             return noErr
         }
         var ref: EventHandlerRef?
-        if InstallApplicationEventHandler(handler, 1, &eventType, nil, &ref) == noErr {
+        if InstallEventHandler(GetApplicationEventTarget(), handler, 1, &eventType, nil, &ref) == noErr {
             Self.eventHandlerRef = ref
         }
     }
