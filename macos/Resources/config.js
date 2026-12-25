@@ -1,0 +1,46 @@
+/**
+ * 机场航班信息大屏 (Boarding Dock) macOS 默认配置模板（无个人密钥）
+ * - 默认开启贴附 macOS 桌面层（类苹果原生桌面小组件）与香港机场（HKG）免 Key 官方实时源
+ * - 在程序内右键 →「打开设置面板」即可随时切换全球任意机场并填入个人 AirLabs API Key
+ */
+window.FIDS_CONFIG = {
+  airportCode: "HKG",
+  airportName: "",
+  airportLogo: "",
+  provider: "airlabs",
+  apiKey: "",
+  aeroDataBoxHost: "aerodatabox.p.rapidapi.com",
+  aviationstackProtocol: "http",
+  customApiUrl: "",
+  defaultView: "dep",
+  theme: "hkg",
+  autoFitRows: true,
+  pageSize: 9,
+  maxScrollRows: 44,
+  singlePageMode: true,
+  pageIntervalSeconds: 0,
+  autoSwitchViewSeconds: 0,
+  refreshIntervalSeconds: 300,
+  requestTimeoutMs: 25000,
+  directConnect: true,
+  preferredCloudflareIps: "",
+  windowPastHours: 0,
+  windowFutureHours: 12,
+  departedLingerSeconds: 30,
+  allowOnlineAirlineLogoFallback: true,
+  startFullscreen: false,
+  displayMode: "widget",
+  sidebarEdge: "right",
+  sidebarWidth: 760,
+  sidebarHeight: 0,
+  sidebarAutoHide: true,
+  sidebarShowEdgeHandle: true,
+  windowWidth: 960,
+  windowHeight: 520,
+  windowOpacity: 0.96,
+  windowLayer: "bottom",
+  lockPosition: false,
+  showInTaskbar: false,
+  autoStart: false,
+  autoCheckUpdates: true
+};
