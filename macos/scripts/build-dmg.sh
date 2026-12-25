@@ -39,23 +39,33 @@ done
 APP_VERSION="${APP_VERSION#v}"
 APP_VERSION="${APP_VERSION#V}"
 
-# 自动探测共享前端资源与离线航司图标（兼容独立仓库与主仓库 macos/ 子目录两种布局）
+# 自动探测共享前端资源与离线航司图标（兼容独立仓库、标准主仓库与嵌套目录布局）
 if [[ -z "$WEB_DIR" ]]; then
-  if [[ -d "$PROJECT_DIR/Resources/web" ]]; then
+  if [[ -f "$PROJECT_DIR/Resources/web/index.html" ]]; then
     WEB_DIR="$PROJECT_DIR/Resources/web"
-  elif [[ -d "$REPO_ROOT/web" ]]; then
+  elif [[ -f "$REPO_ROOT/web/index.html" ]]; then
     WEB_DIR="$REPO_ROOT/web"
   else
-    echo "ERROR: Cannot find web/ directory. Pass --web-dir or run sync-web-assets.ps1 first." >&2
-    exit 1
+    FOUND_INDEX="$(find "$REPO_ROOT" -maxdepth 5 -path '*/web/index.html' -not -path '*/.build/*' -not -path '*/dist*/*' 2>/dev/null | awk 'NR==1{print}')"
+    if [[ -n "$FOUND_INDEX" ]]; then
+      WEB_DIR="$(dirname "$FOUND_INDEX")"
+    else
+      echo "ERROR: Cannot find web/index.html directory. Pass --web-dir or run sync-web-assets.ps1 first." >&2
+      exit 1
+    fi
   fi
 fi
 
 if [[ -z "$AIRLINES_DIR" ]]; then
-  if [[ -d "$PROJECT_DIR/Resources/data/airlines" ]]; then
+  if [[ -d "$PROJECT_DIR/Resources/data/airlines" ]] && [[ -n "$(find "$PROJECT_DIR/Resources/data/airlines" -maxdepth 1 -type f -name '*.png' 2>/dev/null | awk 'NR==1{print}')" ]]; then
     AIRLINES_DIR="$PROJECT_DIR/Resources/data/airlines"
-  elif [[ -d "$REPO_ROOT/data/airlines" ]]; then
+  elif [[ -d "$REPO_ROOT/data/airlines" ]] && [[ -n "$(find "$REPO_ROOT/data/airlines" -maxdepth 1 -type f -name '*.png' 2>/dev/null | awk 'NR==1{print}')" ]]; then
     AIRLINES_DIR="$REPO_ROOT/data/airlines"
+  else
+    FOUND_PNG="$(find "$REPO_ROOT" -maxdepth 6 -path '*/airlines/*.png' -not -path '*/.build/*' -not -path '*/dist*/*' 2>/dev/null | awk 'NR==1{print}')"
+    if [[ -n "$FOUND_PNG" ]]; then
+      AIRLINES_DIR="$(dirname "$FOUND_PNG")"
+    fi
   fi
 fi
 
