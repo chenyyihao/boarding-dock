@@ -62,10 +62,12 @@ if [[ -z "$AIRLINES_DIR" ]]; then
   elif [[ -d "$REPO_ROOT/data/airlines" ]] && [[ -n "$(find "$REPO_ROOT/data/airlines" -maxdepth 1 -type f -name '*.png' 2>/dev/null | awk 'NR==1{print}')" ]]; then
     AIRLINES_DIR="$REPO_ROOT/data/airlines"
   else
-    FOUND_PNG="$(find "$REPO_ROOT" -maxdepth 6 -path '*/airlines/*.png' -not -path '*/.build/*' -not -path '*/dist*/*' 2>/dev/null | awk 'NR==1{print}')"
-    if [[ -n "$FOUND_PNG" ]]; then
-      AIRLINES_DIR="$(dirname "$FOUND_PNG")"
-    fi
+    while IFS= read -r candidate; do
+      if [[ -n "$(find "$candidate" -maxdepth 1 -type f -name '*.png' 2>/dev/null | awk 'NR==1{print}')" ]]; then
+        AIRLINES_DIR="$candidate"
+        break
+      fi
+    done < <(find "$REPO_ROOT" -maxdepth 5 -type d -name "airlines" -not -path '*/.build/*' -not -path '*/dist*/*' 2>/dev/null)
   fi
 fi
 
