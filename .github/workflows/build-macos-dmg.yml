@@ -7,6 +7,10 @@ on:
         description: "Version number (without v prefix, e.g. 1.0.0)"
         required: false
         default: "1.0.0"
+      release_tag:
+        description: "Optional existing GitHub Release tag to attach the DMG to (e.g. v1.0.0)"
+        required: false
+        default: ""
   release:
     types: [published]
 
@@ -66,13 +70,17 @@ jobs:
             dist-macos/SHA256SUMS_macOS.txt
           retention-days: 30
 
-      - name: Attach DMG to GitHub Release (on Release publish)
-        if: github.event_name == 'release'
+      - name: Attach DMG to GitHub Release (on Release publish or manual release_tag)
+        if: github.event_name == 'release' || github.event.inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          TARGET_TAG="${{ github.event_name == 'release' && github.event.release.tag_name || github.event.inputs.release_tag }}"
+          echo "==> Uploading macOS DMG and SHA256SUMS to Release ${TARGET_TAG}..."
+          gh release upload "$TARGET_TAG" \
             dist-macos/*.dmg \
             dist-macos/SHA256SUMS_macOS.txt \
             --clobber
+          echo "==> Uploaded SHA256SUMS_macOS.txt:"
+          cat dist-macos/SHA256SUMS_macOS.txt
