@@ -1,0 +1,78 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (without v prefix, e.g. 1.0.0)"
+        required: false
+        default: "1.0.0"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-dmg:
+    name: Build Universal macOS DMG (Apple Silicon + Intel)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version & project directory
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            RAW_VER="${{ github.event.release.tag_name }}"
+          else
+            RAW_VER="${{ github.event.inputs.version || '1.0.0' }}"
+          fi
+          CLEAN_VER="${RAW_VER#v}"
+          CLEAN_VER="${CLEAN_VER#V}"
+          if [[ -f "macos/Package.swift" ]]; then
+            PROJ_DIR="macos"
+          elif [[ -f "Package.swift" ]]; then
+            PROJ_DIR="."
+          else
+            echo "ERROR: Package.swift not found in repo root or macos/." >&2
+            exit 1
+          fi
+          echo "version=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "project_dir=$PROJ_DIR" >> "$GITHUB_OUTPUT"
+          echo "Resolved version=$CLEAN_VER project_dir=$PROJ_DIR"
+
+      - name: Build Universal .app and .dmg
+        shell: bash
+        run: |
+          SCRIPT="${{ steps.meta.outputs.project_dir }}/scripts/build-dmg.sh"
+          tr -d '\r' < "$SCRIPT" > "${SCRIPT}.lf" && mv "${SCRIPT}.lf" "$SCRIPT"
+          chmod +x "$SCRIPT"
+          "$SCRIPT" \
+            --version "${{ steps.meta.outputs.version }}" \
+            --build "${{ github.run_number }}" \
+            --arch universal \
+            --out-dir "$GITHUB_WORKSPACE/dist-macos"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoardingDock-macOS-v${{ steps.meta.outputs.version }}
+          path: |
+            dist-macos/*.dmg
+            dist-macos/SHA256SUMS_macOS.txt
+          retention-days: 30
+
+      - name: Attach DMG to GitHub Release (on Release publish)
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            dist-macos/*.dmg \
+            dist-macos/SHA256SUMS_macOS.txt \
+            --clobber
