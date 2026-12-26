@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080C16"
+    android:orientation="vertical">
+
+    <!-- 顶部轻量控制栏（支持一键添加到桌面、快速设置、刷新小组件、检查更新、纯全屏大屏） -->
+    <LinearLayout
+        android:id="@+id/top_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:background="#0B1120"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp">
+
+        <TextView
+            android:id="@+id/tv_brand"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="✈ 机场航班大屏"
+            android:textColor="#F7D93A"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_pin_widget"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_widget_pill"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="+ 添至桌面"
+            android:textColor="#F7D93A"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_quick_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_widget_pill"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="小组件设置"
+            android:textColor="#E2E8F0"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/btn_fullscreen"
+            android:layout_width="32dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_widget_pill"
+            android:gravity="center"
+            android:text="⛶"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 完整实时大屏 WebView（100% 复用仓库 web/ 前端资源） -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/fids_webview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#080C16" />
+
+        <!-- 纯全屏模式下的右下角轻触还原按钮 -->
+        <TextView
+            android:id="@+id/btn_exit_fullscreen"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="12dp"
+            android:background="@drawable/bg_widget_pill"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="退出全屏"
+            android:textColor="#F7D93A"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+</LinearLayout>
