@@ -1,0 +1,170 @@
+name: Build Windows Setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (without v prefix, e.g. 1.0.1)"
+        required: false
+        default: "1.0.1"
+      release_tag:
+        description: "Optional existing GitHub Release tag to attach the Setup EXE to (e.g. v1.0.1)"
+        required: false
+        default: ""
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-setup:
+    name: Build Windows Installer (win-x64 .exe)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version & directories
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "release") {
+            $rawVer = "${{ github.event.release.tag_name }}"
+          } else {
+            $rawVer = "${{ github.event.inputs.version }}"
+            if ([string]::IsNullOrWhiteSpace($rawVer)) { $rawVer = "1.0.1" }
+          }
+          $cleanVer = $rawVer.TrimStart('v', 'V').Trim()
+
+          $appProj = Get-ChildItem -Path . -Recurse -Filter "AirportFIDS.csproj" | Select-Object -First 1
+          if (-not $appProj) { throw "Cannot find AirportFIDS.csproj" }
+          $srcDir = $appProj.DirectoryName
+          $appRoot = Split-Path -Parent $srcDir
+
+          $webIndex = Get-ChildItem -Path . -Recurse -Filter "index.html" | Where-Object { $_.Directory.Name -eq "web" } | Select-Object -First 1
+          if (-not $webIndex) { throw "Cannot find web/index.html" }
+          $webDir = $webIndex.DirectoryName
+
+          $airlinesDir = ""
+          $airDirs = Get-ChildItem -Path . -Recurse -Directory -Filter "airlines"
+          foreach ($d in $airDirs) {
+            if (Get-ChildItem -Path $d.FullName -Filter "*.png" -File | Select-Object -First 1) {
+              $airlinesDir = $d.FullName
+              break
+            }
+          }
+
+          $instProj = Get-ChildItem -Path . -Recurse -Filter "BoardingDockInstaller.csproj" | Select-Object -First 1
+          if (-not $instProj) { throw "Cannot find BoardingDockInstaller.csproj" }
+
+          "version=$cleanVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "app_proj=$($appProj.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "app_root=$appRoot" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "web_dir=$webDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "airlines_dir=$airlinesDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "inst_proj=$($instProj.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "inst_dir=$($instProj.DirectoryName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Resolved version=$cleanVer"
+          Write-Host "  app_proj=$($appProj.FullName)"
+          Write-Host "  web_dir=$webDir"
+          Write-Host "  airlines_dir=$airlinesDir"
+          Write-Host "  inst_proj=$($instProj.FullName)"
+
+      - name: Publish AirportFIDS app & build payload.zip
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $appProj = "${{ steps.meta.outputs.app_proj }}"
+          $appRoot = "${{ steps.meta.outputs.app_root }}"
+          $webDir = "${{ steps.meta.outputs.web_dir }}"
+          $airlinesDir = "${{ steps.meta.outputs.airlines_dir }}"
+          $instDir = "${{ steps.meta.outputs.inst_dir }}"
+
+          $pubApp = Join-Path $env:GITHUB_WORKSPACE "stage-app"
+          $payloadRoot = Join-Path $env:GITHUB_WORKSPACE "stage-payload"
+          New-Item -ItemType Directory -Force -Path $pubApp, $payloadRoot | Out-Null
+
+          dotnet publish "$appProj" -c Release -r win-x64 -p:Version=$ver -p:AssemblyVersion=$ver.0 -p:FileVersion=$ver.0 -o "$pubApp"
+
+          Copy-Item (Join-Path $pubApp "机场航班大屏.exe") (Join-Path $payloadRoot "机场航班大屏.exe") -Force
+          Copy-Item "$webDir" (Join-Path $payloadRoot "web") -Recurse -Force
+
+          if ($airlinesDir -and (Test-Path $airlinesDir)) {
+            $dstAir = Join-Path $payloadRoot "data\airlines"
+            New-Item -ItemType Directory -Force -Path $dstAir | Out-Null
+            Copy-Item (Join-Path $airlinesDir "*.png") $dstAir -Force
+          }
+
+          $srcConfig = Join-Path $appRoot "config.js"
+          if (Test-Path $srcConfig) {
+            $cfgText = Get-Content $srcConfig -Raw -Encoding utf8
+            $cfgText = [regex]::Replace($cfgText, '(apiKey\s*:\s*)"[^"]*"', '$1""')
+            Set-Content (Join-Path $payloadRoot "config.js") $cfgText -Encoding utf8
+          }
+
+          $pdfDoc = Join-Path $appRoot "docs\AirLabs_API_获取指南.pdf"
+          if (Test-Path $pdfDoc) {
+            $dstDocs = Join-Path $payloadRoot "docs"
+            New-Item -ItemType Directory -Force -Path $dstDocs | Out-Null
+            Copy-Item $pdfDoc $dstDocs -Force
+          }
+
+          $payloadZip = Join-Path $instDir "payload.zip"
+          if (Test-Path $payloadZip) { Remove-Item $payloadZip -Force }
+          Compress-Archive -Path (Join-Path $payloadRoot "*") -DestinationPath $payloadZip -CompressionLevel Optimal
+
+          $appIco = Join-Path (Split-Path -Parent $appProj) "app.ico"
+          if (Test-Path $appIco) {
+            Copy-Item $appIco (Join-Path $instDir "app.ico") -Force
+          }
+
+      - name: Publish Windows Setup EXE & SHA-256
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $instProj = "${{ steps.meta.outputs.inst_proj }}"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "dist-windows"
+          $pubInst = Join-Path $env:GITHUB_WORKSPACE "stage-inst"
+          New-Item -ItemType Directory -Force -Path $outDir, $pubInst | Out-Null
+
+          dotnet publish "$instProj" -c Release -r win-x64 -p:Version=$ver -p:AssemblyVersion=$ver.0 -p:FileVersion=$ver.0 -o "$pubInst"
+
+          $setupName = "BoardingDock_Setup_v$ver.exe"
+          $setupPath = Join-Path $outDir $setupName
+          Copy-Item (Join-Path $pubInst "BoardingDock_Setup.exe") $setupPath -Force
+
+          $hash = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaLine = "$hash  $setupName"
+          Set-Content (Join-Path $outDir "SHA256SUMS_Windows.txt") $shaLine -Encoding ascii
+          Write-Host "==> Built $setupName"
+          Write-Host "==> SHA256: $shaLine"
+          Get-Item $setupPath | Format-Table Name, Length
+
+      - name: Upload Windows Setup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoardingDock-Windows-v${{ steps.meta.outputs.version }}
+          path: |
+            dist-windows/*.exe
+            dist-windows/SHA256SUMS_Windows.txt
+          retention-days: 30
+
+      - name: Attach Windows Setup to GitHub Release (on Release publish or manual release_tag)
+        if: github.event_name == 'release' || github.event.inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "release") { "${{ github.event.release.tag_name }}" } else { "${{ github.event.inputs.release_tag }}" }
+          Write-Host "==> Uploading Windows Setup EXE and SHA256SUMS to Release $tag..."
+          gh release upload "$tag" dist-windows/*.exe dist-windows/SHA256SUMS_Windows.txt --clobber
+          Write-Host "==> Uploaded SHA256SUMS_Windows.txt:"
+          Get-Content dist-windows/SHA256SUMS_Windows.txt
