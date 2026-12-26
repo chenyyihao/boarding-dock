@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BoardingDock_Setup</AssemblyName>
+    <RootNamespace>BoardingDockInstaller</RootNamespace>
+    <Version>1.0.1</Version>
+    <Product>机场航班大屏 (Boarding Dock) 安装程序</Product>
+    <Company>Boarding Dock</Company>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('app.ico')">
+    <None Include="app.ico" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('app.ico')">
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="payload.zip" LogicalName="BoardingDockInstaller.payload.zip" Condition="Exists('payload.zip')" />
+  </ItemGroup>
+
+</Project>
