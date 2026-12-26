@@ -1,0 +1,20 @@
+window.FIDS_CONFIG = {
+  airportCode: "HKG",
+  provider: "airlabs",
+  apiKey: "",
+  defaultView: "dep",
+  theme: "hkg",
+  autoFitRows: true,
+  pageSize: 9,
+  maxScrollRows: 44,
+  singlePageMode: true,
+  refreshIntervalSeconds: 300,
+  directConnect: true,
+  windowPastHours: 0,
+  windowFutureHours: 12,
+  departedLingerSeconds: 30,
+  allowOnlineAirlineLogoFallback: true,
+  displayMode: "widget",
+  windowLayer: "normal",
+  windowOpacity: 1.0
+};
