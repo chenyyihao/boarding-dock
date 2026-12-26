@@ -934,6 +934,22 @@ body {
   flex-direction: column;
   gap: 2px;
   list-style: none;
+  max-height: calc(100vh - 12px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(247, 217, 58, 0.42) transparent;
+}
+
+.ctx-menu::-webkit-scrollbar { width: 5px; }
+.ctx-menu::-webkit-scrollbar-track { background: transparent; }
+.ctx-menu::-webkit-scrollbar-thumb {
+  background: rgba(247, 217, 58, 0.36);
+  border-radius: 999px;
+}
+.ctx-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(247, 217, 58, 0.62);
 }
 
 .ctx-item {
@@ -954,6 +970,7 @@ body {
   text-align: left;
   white-space: nowrap;
   transition: background-color 110ms ease, color 110ms ease;
+  flex-shrink: 0;
 }
 
 .ctx-item:hover {
@@ -978,6 +995,7 @@ body {
   height: 1px;
   margin: 3px 4px;
   background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .ctx-danger:hover {
