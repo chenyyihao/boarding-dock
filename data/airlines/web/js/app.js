@@ -550,6 +550,8 @@
       if (ctxFsLabel) ctxFsLabel.textContent = windowState.fullscreen ? "还原桌面小组件" : "全屏大屏模式";
 
       ctxMenu.classList.remove("is-hidden");
+      ctxMenu.style.maxHeight = `${Math.max(120, window.innerHeight - 12)}px`;
+      ctxMenu.scrollTop = 0;
       const mw = ctxMenu.offsetWidth || 200;
       const mh = ctxMenu.offsetHeight || 260;
       const left = Math.max(6, Math.min(clientX, window.innerWidth - mw - 6));
@@ -860,6 +862,7 @@
     let lastWheelTs = 0;
     global.addEventListener("wheel", (e) => {
       if (settingsPanel.isOpen() || (updater && updater.isOpen())) return;
+      if (ctxMenu && !ctxMenu.classList.contains("is-hidden")) return;
       const now = performance.now();
       if (now - lastWheelTs < 260) return;
       if (Math.abs(e.deltaY) < 16) return;
@@ -882,6 +885,15 @@
     global.addEventListener("resize", () => {
       if (!dragging) {
         renderer.thumbSpring.setImmediate(uiState.mode === "arr" ? renderer.getSegMaxX() : 0);
+      }
+      if (ctxMenu && !ctxMenu.classList.contains("is-hidden")) {
+        ctxMenu.style.maxHeight = `${Math.max(120, window.innerHeight - 12)}px`;
+        const mw = ctxMenu.offsetWidth || 200;
+        const mh = ctxMenu.offsetHeight || 260;
+        const curLeft = parseFloat(ctxMenu.style.left) || 6;
+        const curTop = parseFloat(ctxMenu.style.top) || 6;
+        ctxMenu.style.left = `${Math.max(6, Math.min(curLeft, window.innerWidth - mw - 6))}px`;
+        ctxMenu.style.top = `${Math.max(6, Math.min(curTop, window.innerHeight - mh - 6))}px`;
       }
       scheduleAdaptiveResize();
     });
