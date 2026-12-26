@@ -1,165 +1,179 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_card"
-    android:orientation="vertical"
-    android:padding="1dp">
+    android:clipToOutline="true">
 
-    <!-- 顶栏：机场代码 + 出/进港一键切换 + 更新时间 + 刷新 + 打开大屏 -->
     <LinearLayout
+        android:id="@+id/widget_root"
         android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:background="#090E1B"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="8dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="✈ HKG · 出港"
-            android:textColor="#F7D93A"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+        <!-- 顶栏：机场代码 + 出/进港一键切换 + 更新时间 + 刷新 + 打开大屏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:background="#090E1B"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="10dp">
 
-        <TextView
-            android:id="@+id/widget_btn_view"
-            android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="✈ HKG · 出港"
+                android:textColor="#F7D93A"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_view"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_widget_pill"
+                android:gravity="center"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:text="切进港"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_updated"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:paddingEnd="6dp"
+                android:text="--:--"
+                android:textColor="#94A3B8"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/widget_btn_refresh"
+                android:layout_width="26dp"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_widget_pill"
+                android:gravity="center"
+                android:text="↻"
+                android:textColor="#F7D93A"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_btn_open"
+                android:layout_width="26dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_widget_pill"
+                android:gravity="center"
+                android:text="⚙"
+                android:textColor="#E2E8F0"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 香港机场黑底明黄单行表头 -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="22dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
-            android:text="切进港"
-            android:textColor="#E2E8F0"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:background="#050811"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
 
-        <TextView
-            android:id="@+id/widget_updated"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:gravity="end"
-            android:maxLines="1"
-            android:paddingEnd="6dp"
-            android:text="--:--"
-            android:textColor="#94A3B8"
-            android:textSize="10sp" />
+            <TextView
+                android:layout_width="42dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="计划"
+                android:textColor="#F7D93A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_btn_refresh"
-            android:layout_width="26dp"
-            android:layout_height="24dp"
-            android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:text="↻"
-            android:textColor="#F7D93A"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            <TextView
+                android:layout_width="58dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="航班"
+                android:textColor="#F7D93A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_btn_open"
-            android:layout_width="26dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:text="⚙"
-            android:textColor="#E2E8F0"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/widget_col_city"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingStart="4dp"
+                android:text="航司 / 目的地"
+                android:textColor="#F7D93A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_col_gate"
+                android:layout_width="38dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="登机口"
+                android:textColor="#F7D93A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="60dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="现况"
+                android:textColor="#F7D93A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 桌面原生可上下滚动的航班列表 -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ListView
+                android:id="@+id/widget_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="#1AFFFFFF"
+                android:dividerHeight="1dp"
+                android:scrollbars="none" />
+
+            <TextView
+                android:id="@+id/widget_empty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:padding="16dp"
+                android:text="正在加载实时航班…\n点击右上角 ↻ 刷新或 ⚙ 设置机场"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+        </FrameLayout>
+
     </LinearLayout>
 
-    <!-- 香港机场黑底明黄单行表头 -->
-    <LinearLayout
+    <!-- 顶层微光细描边，完美贴合系统圆角弧度 -->
+    <ImageView
         android:layout_width="match_parent"
-        android:layout_height="22dp"
-        android:background="#050811"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_widget_border"
+        android:contentDescription="@null" />
 
-        <TextView
-            android:layout_width="42dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="计划"
-            android:textColor="#F7D93A"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="58dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="航班"
-            android:textColor="#F7D93A"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_col_city"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingStart="4dp"
-            android:text="航司 / 目的地"
-            android:textColor="#F7D93A"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_col_gate"
-            android:layout_width="38dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="登机口"
-            android:textColor="#F7D93A"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="60dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="现况"
-            android:textColor="#F7D93A"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- 桌面原生可上下滚动的航班列表 -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <ListView
-            android:id="@+id/widget_list"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:divider="#1AFFFFFF"
-            android:dividerHeight="1dp"
-            android:scrollbars="none" />
-
-        <TextView
-            android:id="@+id/widget_empty"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:padding="16dp"
-            android:text="正在加载实时航班…\n点击右上角 ↻ 刷新或 ⚙ 设置机场"
-            android:textColor="#CBD5E1"
-            android:textSize="12sp" />
-    </FrameLayout>
-
-</LinearLayout>
+</FrameLayout>
