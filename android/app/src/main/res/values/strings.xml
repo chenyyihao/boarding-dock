@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">机场航班大屏</string>
+    <string name="widget_label">机场航班大屏 (FIDS)</string>
+    <string name="widget_description">实时展示香港及全球机场出/进港航班、登机口与状态，支持桌面直接滑动浏览与一键刷新。</string>
+</resources>
