@@ -70,7 +70,7 @@ object FlightRepository {
         "SIN" to "新加坡", "BKK" to "曼谷/素万那普", "DMK" to "曼谷/廊曼", "HKT" to "普吉",
         "CNX" to "清迈", "KUL" to "吉隆坡", "PEN" to "槟城", "BKI" to "亚庇",
         "MNL" to "马尼拉", "CEB" to "宿务", "SGN" to "胡志明市", "HAN" to "河内", "DAD" to "岘港",
-        "CGK" to "雅加达", "DPS" to "巴厘岛", "SUB" to "泗水", "PNH" to "金边", "RGN" to "仰光",
+        "CGK" to "雅加达", "DPS" to "巴厘岛", "SUB" to "泗水", "PNH" to "金边", "KTI" to "金边", "RGN" to "仰光",
         "SYD" to "悉尼", "MEL" to "墨尔本", "BNE" to "布里斯班", "PER" to "珀斯", "AKL" to "奥克兰",
         "LHR" to "伦敦/希思罗", "LGW" to "伦敦/盖特威克", "MAN" to "曼彻斯特",
         "CDG" to "巴黎/戴高乐", "FRA" to "法兰克福", "MUC" to "慕尼黑", "AMS" to "阿姆斯特丹",
@@ -241,8 +241,11 @@ object FlightRepository {
                 val flightsArr = row.optJSONArray("flight") ?: continue
                 val firstFlight = flightsArr.optJSONObject(0) ?: continue
                 val fltNo = firstFlight.optString("no", "").trim()
-                val airline = firstFlight.optString("airline", "").trim().uppercase().ifEmpty {
-                    fltNo.takeWhile { it.isLetter() }.uppercase()
+                val iataPrefix = fltNo.split(" ", limit = 2).firstOrNull()?.trim()?.uppercase().orEmpty()
+                val airline = if (iataPrefix.length == 2) {
+                    iataPrefix
+                } else {
+                    firstFlight.optString("airline", "").trim().uppercase()
                 }
 
                 val destArr = if (isArrival) row.optJSONArray("origin") else row.optJSONArray("destination")
